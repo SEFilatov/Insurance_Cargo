@@ -22,7 +22,20 @@ app.add_middleware(
 )
 app.include_router(router)
 
-frontend_dist = Path(__file__).resolve().parents[3] / 'frontend' / 'dist'
+
+def _resolve_frontend_dist() -> Path:
+    """Resolve frontend dist path across local and container layouts."""
+    current_file = Path(__file__).resolve()
+    for base in current_file.parents:
+        candidate = base / 'frontend' / 'dist'
+        if candidate.exists():
+            return candidate
+
+    # Fallback for container runtime layout where backend lives in /app/app.
+    return current_file.parent.parent / 'frontend' / 'dist'
+
+
+frontend_dist = _resolve_frontend_dist()
 if frontend_dist.exists():
     app.mount('/assets', StaticFiles(directory=frontend_dist / 'assets'), name='assets')
 

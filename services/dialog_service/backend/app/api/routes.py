@@ -12,6 +12,8 @@ from app.schemas.api import (
     SessionExportResponse,
     SessionItem,
     SessionListResponse,
+    MessageItem,
+    FeedbackItem,
     SessionStartRequest,
     SessionStartResponse,
 )
@@ -69,8 +71,8 @@ async def get_session(session_id: str, service: ChatService = Depends(get_chat_s
     feedback = service.storage.list_feedback(session_id)
     return SessionDetailResponse(
         session=SessionItem(**session.__dict__),
-        messages=[m for m in messages],
-        feedback=[f for f in feedback],
+        messages=[MessageItem(**m.__dict__) for m in messages],
+        feedback=[FeedbackItem(**f.__dict__) for f in feedback],
     )
 
 
