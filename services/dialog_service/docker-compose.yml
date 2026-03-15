@@ -1,0 +1,12 @@
+version: '3.9'
+services:
+  dialog_service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
