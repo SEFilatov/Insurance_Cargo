@@ -1,37 +1,78 @@
-# Dialog Service (Yandex Serverless Containers)
+# Dialog Service MVP (AI Agent Tester)
 
-This service provides `/chat` endpoint for a web widget.
-It uses Yandex AI Studio (OpenAI-compatible API) to:
-- extract/confirm inputs for insurance quote
-- call your Tariff Engine `/quote`
-- return a short dialog response to the widget
+## Целевая архитектура
 
-## Env vars
+- **Frontend (React + Vite + TS)**: чат-интерфейс тестировщика, метаданные сессии, feedback, toast, transport chips.
+- **Backend (FastAPI)**: REST API, orchestration вызова Yandex AI Studio, логирование событий, export transcript.
+- **Storage layer**:
+  - SQLite для local dev (реализовано);
+  - YDB adapter boundary (под production wiring).
+- **Integration layer**:
+  - `integrations/agent_client.py` — клиент к AI Studio;
+  - `integrations/tariff_engine_client.py` — future-ready client abstraction;
+  - `integrations/object_storage_client.py` — выгрузка transcript в Object Storage.
+- **Deployment layer**: Dockerfile, docker-compose, GitHub Actions, API Gateway spec.
 
-Required:
-- YANDEX_FOLDER_ID=<your folder id>
-- YANDEX_API_KEY=<AI Studio API key>
-- TARIFF_URL=https://<tariff-container>.containers.yandexcloud.net/quote
+## Структура проекта
 
-Optional:
-- YANDEX_BASE_URL=https://llm.api.cloud.yandex.net/v1
-- YANDEX_MODEL_URI=gpt://<folder_id>/yandexgpt-lite
-- ALLOW_ORIGINS=https://<your-gh-pages-domain> (comma-separated). Default: *
-- TARIFF_BEARER=<IAM token> (only if tariff container requires Authorization Bearer)
+```text
+services/dialog_service/
+  backend/
+    app/
+      api/routes.py
+      core/{config.py,logging.py}
+      integrations/{agent_client.py,tariff_engine_client.py,object_storage_client.py}
+      services/chat_service.py
+      storage/{base.py,factory.py,models.py,sqlite_storage.py,ydb_storage.py}
+      schemas/api.py
+      deps.py
+      main.py
+  frontend/
+    src/
+      components/{SessionStartForm,ChatMessage,ChatComposer,FeedbackBar,TransportChips,Toast}.tsx
+      lib/api.ts
+      styles/theme.css
+      App.tsx
+      main.tsx
+    index.html
+  deploy/api-gateway.example.yaml
+  Dockerfile
+  docker-compose.yml
+  .env.example
+```
 
-## Local run
+## API Endpoints
+- `POST /api/session/start`
+- `POST /api/chat/send`
+- `POST /api/message/feedback`
+- `POST /api/session/close`
+- `GET /api/session/{session_id}`
+- `GET /api/admin/sessions`
+- `GET /api/admin/session/{session_id}/export`
+- `GET /api/health`
 
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+## Локальный запуск
 
-export YANDEX_FOLDER_ID=...
-export YANDEX_API_KEY=...
-export TARIFF_URL=...
-uvicorn app.main:app --reload --port 8080
+```bash
+cp .env.example .env
+docker compose up --build
+```
 
-## Test
+Health:
 
-curl http://localhost:8080/health
+```bash
+curl http://localhost:8080/api/health
+```
 
-curl -X POST http://localhost:8080/chat -H "Content-Type: application/json" -d '{"session_id":"test","message":"Хочу застраховать перевозку. Везу микроволновки на 2 млн, б/у, франшиза 50 тыс, рефа нет, зона РФ."}'
+## GitHub Actions deploy
+Workflow: `.github/workflows/dialog_service_mvp_deploy.yml`
+
+## yc CLI пример
+
+```bash
+yc serverless container revision deploy \
+  --container-id "$YC_SERVERLESS_CONTAINER_ID" \
+  --image "cr.yandex/$YC_REGISTRY_ID/$IMAGE_NAME:$GITHUB_SHA" \
+  --cores 1 --memory 512Mb --concurrency 16 \
+  --environment APP_ENV=$APP_ENV,APP_NAME=$APP_NAME,LOG_LEVEL=$LOG_LEVEL
+```

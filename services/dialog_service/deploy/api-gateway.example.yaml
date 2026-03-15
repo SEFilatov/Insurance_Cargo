@@ -1,0 +1,17 @@
+openapi: 3.0.0
+info:
+  title: ai-agent-tester-gateway
+  version: 1.0.0
+paths:
+  /{proxy+}:
+    x-yc-apigateway-any-method:
+      x-yc-apigateway-integration:
+        type: serverless_containers
+        container_id: ${YC_SERVERLESS_CONTAINER_ID}
+        service_account_id: ${YC_API_GATEWAY_SA_ID}
+      parameters:
+        - name: proxy
+          in: path
+          required: true
+          schema:
+            type: string
